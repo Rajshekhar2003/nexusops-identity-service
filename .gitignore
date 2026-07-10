@@ -1,0 +1,45 @@
+# IntelliJ
+.idea/
+*.iml
+out/
+
+# VS Code
+.vscode/
+
+# Java / Maven
+target/
+*.jar
+*.war
+.mvn/timing.properties
+
+# Node.js / React
+node_modules/
+dist/
+build/
+coverage/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+application-local.properties
+application-local.yml
+
+# Logs
+logs/
+*.log
+
+# Operating systems
+.DS_Store
+Thumbs.db
+
+# Docker data
+docker-data/
+volumes/
+
+# Temporary files
+*.tmp
+*.swp

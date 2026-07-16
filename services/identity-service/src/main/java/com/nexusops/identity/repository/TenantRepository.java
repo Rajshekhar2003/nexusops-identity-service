@@ -2,10 +2,13 @@ package com.nexusops.identity.repository;
 
 import com.nexusops.identity.entity.Tenant;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
 import java.util.Optional;
 
-public interface TenantRepository extends JpaRepository<Tenant, Long> {
+public interface TenantRepository
+        extends JpaRepository<Tenant, Long>,
+        JpaSpecificationExecutor<Tenant> {
 
     Optional<Tenant> findByCode(String code);
 

@@ -2,10 +2,14 @@ package com.nexusops.identity.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
 
 @Configuration
@@ -13,28 +17,80 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain securityFilterChain(
-            HttpSecurity http
+            HttpSecurity http,
+            JwtAuthenticationConverter jwtAuthenticationConverter
     ) throws Exception {
 
         http
                 .csrf(csrf -> csrf.disable())
+                .sessionManagement(session ->
+                        session.sessionCreationPolicy(
+                                SessionCreationPolicy.STATELESS
+                        )
+                )
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(
                                 "/api/v1/auth/register",
-                                "/api/v1/tenants/**",
+                                "/api/v1/auth/login",
                                 "/actuator/health"
                         )
                         .permitAll()
+
+                        /*
+                         * Temporarily public so a new tenant can be
+                         * bootstrapped before PLATFORM_ADMIN is added.
+                         */
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/api/v1/tenants"
+                        )
+                        .permitAll()
+
                         .anyRequest()
                         .authenticated()
                 )
-                .httpBasic(Customizer.withDefaults());
+                .oauth2ResourceServer(oauth2 ->
+                        oauth2.jwt(jwt ->
+                                jwt.jwtAuthenticationConverter(
+                                        jwtAuthenticationConverter
+                                )
+                        )
+                )
+                .httpBasic(httpBasic ->
+                        httpBasic.disable()
+                );
 
         return http.build();
     }
 
     @Bean
+    public JwtAuthenticationConverter
+    jwtAuthenticationConverter() {
+
+        JwtGrantedAuthoritiesConverter rolesConverter =
+                new JwtGrantedAuthoritiesConverter();
+
+        rolesConverter.setAuthoritiesClaimName("roles");
+        rolesConverter.setAuthorityPrefix("");
+
+        JwtAuthenticationConverter authenticationConverter =
+                new JwtAuthenticationConverter();
+
+        authenticationConverter
+                .setJwtGrantedAuthoritiesConverter(
+                        rolesConverter
+                );
+
+        authenticationConverter.setPrincipalClaimName(
+                "email"
+        );
+
+        return authenticationConverter;
+    }
+
+    @Bean
     public PasswordEncoder passwordEncoder() {
+
         return PasswordEncoderFactories
                 .createDelegatingPasswordEncoder();
     }

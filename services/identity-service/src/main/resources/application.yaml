@@ -24,3 +24,9 @@ management:
     web:
       exposure:
         include: health,info
+
+security:
+  jwt:
+    secret: ${JWT_SECRET}
+    issuer: nexusops-identity-service
+    access-token-ttl: 15m

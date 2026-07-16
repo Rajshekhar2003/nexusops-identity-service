@@ -1,7 +1,10 @@
 package com.nexusops.identity.controller;
 
+import com.nexusops.identity.dto.AuthResponse;
+import com.nexusops.identity.dto.LoginRequest;
 import com.nexusops.identity.dto.RegisterUserRequest;
 import com.nexusops.identity.dto.UserResponse;
+import com.nexusops.identity.service.AuthenticationService;
 import com.nexusops.identity.service.UserService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -15,6 +18,7 @@ import org.springframework.web.bind.annotation.*;
 public class AuthController {
 
     private final UserService userService;
+    private final AuthenticationService authenticationService;
 
     @PostMapping("/register")
     public ResponseEntity<UserResponse> registerFirstTenantAdmin(
@@ -27,5 +31,15 @@ public class AuthController {
         return ResponseEntity
                 .status(HttpStatus.CREATED)
                 .body(response);
+    }
+
+    @PostMapping("/login")
+    public ResponseEntity<AuthResponse> login(
+            @Valid @RequestBody LoginRequest request
+    ) {
+
+        return ResponseEntity.ok(
+                authenticationService.login(request)
+        );
     }
 }

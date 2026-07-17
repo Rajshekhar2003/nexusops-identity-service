@@ -20,6 +20,10 @@ import org.springframework.web.bind.annotation.RestController;
 import com.nexusops.identity.dto.UpdateUserStatusRequest;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import com.nexusops.identity.dto.UpdateUserRolesRequest;
+import org.springframework.web.bind.annotation.PutMapping;
+
+
 
 @RestController
 @RequestMapping("/api/v1/users")
@@ -70,6 +74,27 @@ public class UserController {
                 userService.getCurrentUser(
                         userId,
                         tenantId
+                )
+        );
+    }
+    @PutMapping("/{id}/roles")
+    public ResponseEntity<UserResponse> updateUserRoles(
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateUserRolesRequest request,
+            @AuthenticationPrincipal Jwt jwt
+    ) {
+
+        Long authenticatedUserId =
+                Long.valueOf(jwt.getSubject());
+
+        Long tenantId = extractTenantId(jwt);
+
+        return ResponseEntity.ok(
+                userService.updateUserRoles(
+                        tenantId,
+                        authenticatedUserId,
+                        id,
+                        request
                 )
         );
     }

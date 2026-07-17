@@ -27,6 +27,9 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import com.nexusops.identity.dto.UpdateUserRolesRequest;
+
+
 
 @Service
 @RequiredArgsConstructor
@@ -249,6 +252,56 @@ public class UserService {
                 .map(this::mapToResponse);
 
         return PageResponse.from(userPage);
+    }
+    @Transactional
+    public UserResponse updateUserRoles(
+            Long tenantId,
+            Long authenticatedUserId,
+            Long targetUserId,
+            UpdateUserRolesRequest request
+    ) {
+
+        User user = userRepository
+                .findByIdAndTenant_Id(
+                        targetUserId,
+                        tenantId
+                )
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "User not found with id: " +
+                                        targetUserId
+                        )
+                );
+
+        Set<RoleName> requestedRoles =
+                Set.copyOf(request.roles());
+
+        if (authenticatedUserId.equals(targetUserId)
+                && !requestedRoles.contains(
+                RoleName.TENANT_ADMIN
+        )) {
+            throw new InvalidRequestException(
+                    "You cannot remove the TENANT_ADMIN role " +
+                            "from your own account"
+            );
+        }
+
+        List<Role> roles = roleRepository
+                .findAllByNameIn(requestedRoles);
+
+        if (roles.size() != requestedRoles.size()) {
+            throw new IllegalStateException(
+                    "One or more requested roles are not initialized"
+            );
+        }
+
+        user.getRoles().clear();
+        user.getRoles().addAll(roles);
+
+        User updatedUser =
+                userRepository.saveAndFlush(user);
+
+        return mapToResponse(updatedUser);
     }
     @Transactional
     public UserResponse updateUserStatus(

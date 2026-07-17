@@ -1,5 +1,7 @@
 package com.nexusops.identity.service;
 
+import com.nexusops.identity.dto.CreateUserRequest;
+import com.nexusops.identity.dto.PageResponse;
 import com.nexusops.identity.dto.RegisterUserRequest;
 import com.nexusops.identity.dto.UserResponse;
 import com.nexusops.identity.entity.Role;
@@ -13,10 +15,13 @@ import com.nexusops.identity.repository.RoleRepository;
 import com.nexusops.identity.repository.TenantRepository;
 import com.nexusops.identity.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import com.nexusops.identity.dto.CreateUserRequest;
 
 import java.util.HashSet;
 import java.util.List;
@@ -26,6 +31,18 @@ import java.util.Set;
 @Service
 @RequiredArgsConstructor
 public class UserService {
+
+    private static final Set<String> ALLOWED_USER_SORT_FIELDS =
+            Set.of(
+                    "id",
+                    "firstName",
+                    "lastName",
+                    "email",
+                    "active",
+                    "emailVerified",
+                    "createdAt",
+                    "updatedAt"
+            );
 
     private final UserRepository userRepository;
     private final TenantRepository tenantRepository;
@@ -119,6 +136,7 @@ public class UserService {
 
         return mapToResponse(savedUser);
     }
+
     @Transactional
     public UserResponse createUserForTenant(
             Long tenantId,
@@ -128,7 +146,8 @@ public class UserService {
         Tenant tenant = tenantRepository.findById(tenantId)
                 .orElseThrow(() ->
                         new ResourceNotFoundException(
-                                "Tenant not found with id: " + tenantId
+                                "Tenant not found with id: " +
+                                        tenantId
                         )
                 );
 
@@ -191,6 +210,47 @@ public class UserService {
 
         return mapToResponse(savedUser);
     }
+
+    @Transactional(readOnly = true)
+    public PageResponse<UserResponse> getUsersForTenant(
+            Long tenantId,
+            int page,
+            int size,
+            String sortBy,
+            String sortDir
+    ) {
+
+        validateUserPagination(page, size);
+        validateUserSortField(sortBy);
+
+        Sort.Direction direction =
+                resolveUserSortDirection(sortDir);
+
+        Sort sort = Sort.by(direction, sortBy);
+
+        /*
+         * Provides stable pagination when several users have
+         * the same value in the selected sorting field.
+         */
+        if (!sortBy.equals("id")) {
+            sort = sort.and(
+                    Sort.by(Sort.Direction.ASC, "id")
+            );
+        }
+
+        Pageable pageable = PageRequest.of(
+                page,
+                size,
+                sort
+        );
+
+        Page<UserResponse> userPage = userRepository
+                .findAllByTenant_Id(tenantId, pageable)
+                .map(this::mapToResponse);
+
+        return PageResponse.from(userPage);
+    }
+
     @Transactional(readOnly = true)
     public UserResponse getCurrentUser(
             Long userId,
@@ -206,6 +266,53 @@ public class UserService {
                 );
 
         return mapToResponse(user);
+    }
+
+    private void validateUserPagination(
+            int page,
+            int size
+    ) {
+
+        if (page < 0) {
+            throw new InvalidRequestException(
+                    "Page number must be zero or greater"
+            );
+        }
+
+        if (size < 1 || size > 100) {
+            throw new InvalidRequestException(
+                    "Page size must be between 1 and 100"
+            );
+        }
+    }
+
+    private void validateUserSortField(String sortBy) {
+
+        if (!ALLOWED_USER_SORT_FIELDS.contains(sortBy)) {
+            throw new InvalidRequestException(
+                    "Invalid user sort field: " +
+                            sortBy +
+                            ". Allowed fields: " +
+                            ALLOWED_USER_SORT_FIELDS
+            );
+        }
+    }
+
+    private Sort.Direction resolveUserSortDirection(
+            String sortDir
+    ) {
+
+        if ("asc".equalsIgnoreCase(sortDir)) {
+            return Sort.Direction.ASC;
+        }
+
+        if ("desc".equalsIgnoreCase(sortDir)) {
+            return Sort.Direction.DESC;
+        }
+
+        throw new InvalidRequestException(
+                "Sort direction must be asc or desc"
+        );
     }
 
     private UserResponse mapToResponse(User user) {

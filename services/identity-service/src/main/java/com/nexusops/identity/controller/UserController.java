@@ -1,6 +1,7 @@
 package com.nexusops.identity.controller;
 
 import com.nexusops.identity.dto.CreateUserRequest;
+import com.nexusops.identity.dto.PageResponse;
 import com.nexusops.identity.dto.UserResponse;
 import com.nexusops.identity.service.UserService;
 import jakarta.validation.Valid;
@@ -13,6 +14,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -21,6 +23,36 @@ import org.springframework.web.bind.annotation.RestController;
 public class UserController {
 
     private final UserService userService;
+
+    @GetMapping
+    public ResponseEntity<PageResponse<UserResponse>> getUsers(
+            @RequestParam(defaultValue = "0")
+            int page,
+
+            @RequestParam(defaultValue = "10")
+            int size,
+
+            @RequestParam(defaultValue = "createdAt")
+            String sortBy,
+
+            @RequestParam(defaultValue = "desc")
+            String sortDir,
+
+            @AuthenticationPrincipal Jwt jwt
+    ) {
+
+        Long tenantId = extractTenantId(jwt);
+
+        return ResponseEntity.ok(
+                userService.getUsersForTenant(
+                        tenantId,
+                        page,
+                        size,
+                        sortBy,
+                        sortDir
+                )
+        );
+    }
 
     @GetMapping("/me")
     public ResponseEntity<UserResponse> getCurrentUser(

@@ -55,6 +55,12 @@ public class SecurityConfig {
                         )
                         .authenticated()
 
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/v1/users"
+                        )
+                        .hasRole("TENANT_ADMIN")
+
                         /*
                          * Only tenant administrators can create
                          * users inside their own tenant.

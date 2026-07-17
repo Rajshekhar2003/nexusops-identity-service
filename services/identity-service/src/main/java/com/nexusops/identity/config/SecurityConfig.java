@@ -71,6 +71,12 @@ public class SecurityConfig {
                         )
                         .hasRole("TENANT_ADMIN")
 
+                        .requestMatchers(
+                                HttpMethod.PATCH,
+                                "/api/v1/users/*/status"
+                        )
+                        .hasRole("TENANT_ADMIN")
+
                         .anyRequest()
                         .authenticated()
                 )

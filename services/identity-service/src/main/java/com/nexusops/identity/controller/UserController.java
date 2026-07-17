@@ -17,6 +17,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.nexusops.identity.dto.UpdateUserStatusRequest;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+
 @RestController
 @RequestMapping("/api/v1/users")
 @RequiredArgsConstructor
@@ -66,6 +70,27 @@ public class UserController {
                 userService.getCurrentUser(
                         userId,
                         tenantId
+                )
+        );
+    }
+    @PatchMapping("/{id}/status")
+    public ResponseEntity<UserResponse> updateUserStatus(
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateUserStatusRequest request,
+            @AuthenticationPrincipal Jwt jwt
+    ) {
+
+        Long authenticatedUserId =
+                Long.valueOf(jwt.getSubject());
+
+        Long tenantId = extractTenantId(jwt);
+
+        return ResponseEntity.ok(
+                userService.updateUserStatus(
+                        tenantId,
+                        authenticatedUserId,
+                        id,
+                        request
                 )
         );
     }

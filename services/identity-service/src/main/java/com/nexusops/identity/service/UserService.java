@@ -22,7 +22,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
+import com.nexusops.identity.dto.UpdateUserStatusRequest;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -249,6 +249,40 @@ public class UserService {
                 .map(this::mapToResponse);
 
         return PageResponse.from(userPage);
+    }
+    @Transactional
+    public UserResponse updateUserStatus(
+            Long tenantId,
+            Long authenticatedUserId,
+            Long targetUserId,
+            UpdateUserStatusRequest request
+    ) {
+
+        if (authenticatedUserId.equals(targetUserId)
+                && Boolean.FALSE.equals(request.active())) {
+            throw new InvalidRequestException(
+                    "You cannot deactivate your own account"
+            );
+        }
+
+        User user = userRepository
+                .findByIdAndTenant_Id(
+                        targetUserId,
+                        tenantId
+                )
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "User not found with id: " +
+                                        targetUserId
+                        )
+                );
+
+        user.setActive(request.active());
+
+        User updatedUser =
+                userRepository.saveAndFlush(user);
+
+        return mapToResponse(updatedUser);
     }
 
     @Transactional(readOnly = true)

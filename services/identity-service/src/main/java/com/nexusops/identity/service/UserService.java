@@ -16,6 +16,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.nexusops.identity.dto.CreateUserRequest;
 
 import java.util.HashSet;
 import java.util.List;
@@ -112,6 +113,78 @@ public class UserService {
                                 Set.of(tenantAdminRole)
                         )
                 )
+                .build();
+
+        User savedUser = userRepository.saveAndFlush(user);
+
+        return mapToResponse(savedUser);
+    }
+    @Transactional
+    public UserResponse createUserForTenant(
+            Long tenantId,
+            CreateUserRequest request
+    ) {
+
+        Tenant tenant = tenantRepository.findById(tenantId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Tenant not found with id: " + tenantId
+                        )
+                );
+
+        if (!tenant.isActive()) {
+            throw new InvalidRequestException(
+                    "Cannot create a user for an inactive tenant"
+            );
+        }
+
+        String normalizedFirstName = request
+                .firstName()
+                .trim();
+
+        String normalizedLastName = request
+                .lastName()
+                .trim();
+
+        String normalizedEmail = request
+                .email()
+                .trim()
+                .toLowerCase(Locale.ROOT);
+
+        if (userRepository
+                .existsByTenant_IdAndEmailIgnoreCase(
+                        tenantId,
+                        normalizedEmail
+                )) {
+            throw new DuplicateResourceException(
+                    "Email already exists for this tenant: " +
+                            normalizedEmail
+            );
+        }
+
+        Set<RoleName> requestedRoles =
+                Set.copyOf(request.roles());
+
+        List<Role> roles = roleRepository
+                .findAllByNameIn(requestedRoles);
+
+        if (roles.size() != requestedRoles.size()) {
+            throw new IllegalStateException(
+                    "One or more requested roles are not initialized"
+            );
+        }
+
+        User user = User.builder()
+                .tenant(tenant)
+                .firstName(normalizedFirstName)
+                .lastName(normalizedLastName)
+                .email(normalizedEmail)
+                .passwordHash(
+                        passwordEncoder.encode(
+                                request.password()
+                        )
+                )
+                .roles(new HashSet<>(roles))
                 .build();
 
         User savedUser = userRepository.saveAndFlush(user);

@@ -118,6 +118,22 @@ public class UserService {
 
         return mapToResponse(savedUser);
     }
+    @Transactional(readOnly = true)
+    public UserResponse getCurrentUser(
+            Long userId,
+            Long tenantId
+    ) {
+
+        User user = userRepository
+                .findByIdAndTenant_Id(userId, tenantId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Authenticated user not found"
+                        )
+                );
+
+        return mapToResponse(user);
+    }
 
     private UserResponse mapToResponse(User user) {
 

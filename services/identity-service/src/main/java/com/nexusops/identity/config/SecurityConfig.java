@@ -28,8 +28,11 @@ public class SecurityConfig {
                         )
                 )
                 .authorizeHttpRequests(auth -> auth
+
+                        /*
+                         * Public authentication and health endpoints.
+                         */
                         .requestMatchers(
-                                "/api/v1/auth/register",
                                 "/api/v1/auth/login",
                                 "/api/v1/auth/refresh",
                                 "/api/v1/auth/logout",
@@ -38,14 +41,24 @@ public class SecurityConfig {
                         .permitAll()
 
                         /*
-                         * Temporarily public so a new tenant can be
-                         * bootstrapped before PLATFORM_ADMIN is added.
+                         * Only a platform administrator can register
+                         * the first administrator for a tenant.
                          */
                         .requestMatchers(
                                 HttpMethod.POST,
-                                "/api/v1/tenants"
+                                "/api/v1/auth/register"
                         )
-                        .permitAll()
+                        .hasRole("PLATFORM_ADMIN")
+
+                        /*
+                         * All tenant-management operations require
+                         * platform-administrator authority.
+                         */
+                        .requestMatchers(
+                                "/api/v1/tenants",
+                                "/api/v1/tenants/**"
+                        )
+                        .hasRole("PLATFORM_ADMIN")
 
                         /*
                          * Every authenticated user can view
@@ -57,22 +70,26 @@ public class SecurityConfig {
                         )
                         .authenticated()
 
+                        /*
+                         * Tenant administrators can list and
+                         * create users in their own tenant.
+                         */
                         .requestMatchers(
                                 HttpMethod.GET,
                                 "/api/v1/users"
                         )
                         .hasRole("TENANT_ADMIN")
 
-                        /*
-                         * Only tenant administrators can create
-                         * users inside their own tenant.
-                         */
                         .requestMatchers(
                                 HttpMethod.POST,
                                 "/api/v1/users"
                         )
                         .hasRole("TENANT_ADMIN")
 
+                        /*
+                         * Tenant administrators can manage user
+                         * status and roles within their tenant.
+                         */
                         .requestMatchers(
                                 HttpMethod.PATCH,
                                 "/api/v1/users/*/status"
@@ -85,6 +102,10 @@ public class SecurityConfig {
                         )
                         .hasRole("TENANT_ADMIN")
 
+                        /*
+                         * Any authenticated user can change
+                         * their own password.
+                         */
                         .requestMatchers(
                                 HttpMethod.POST,
                                 "/api/v1/auth/change-password"

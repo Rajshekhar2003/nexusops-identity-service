@@ -93,6 +93,30 @@ public class GlobalExceptionHandler {
                 .status(HttpStatus.BAD_REQUEST)
                 .body(body);
     }
+    @ExceptionHandler(InvalidRefreshTokenException.class)
+    public ResponseEntity<Map<String, Object>>
+    handleInvalidRefreshToken(
+            InvalidRefreshTokenException exception
+    ) {
+
+        Map<String, Object> body =
+                new LinkedHashMap<>();
+
+        body.put("timestamp", LocalDateTime.now());
+        body.put(
+                "status",
+                HttpStatus.UNAUTHORIZED.value()
+        );
+        body.put("error", "Unauthorized");
+        body.put(
+                "message",
+                "Invalid or expired refresh token"
+        );
+
+        return ResponseEntity
+                .status(HttpStatus.UNAUTHORIZED)
+                .body(body);
+    }
     @ExceptionHandler(AuthenticationException.class)
     public ResponseEntity<Map<String, Object>> handleAuthentication(
             AuthenticationException exception

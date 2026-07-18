@@ -2,10 +2,12 @@ package com.nexusops.identity.service;
 
 import com.nexusops.identity.dto.AuthResponse;
 import com.nexusops.identity.dto.LoginRequest;
+import com.nexusops.identity.dto.RefreshTokenRequest;
 import com.nexusops.identity.dto.UserResponse;
 import com.nexusops.identity.entity.Role;
 import com.nexusops.identity.entity.User;
 import com.nexusops.identity.entity.enums.RoleName;
+import com.nexusops.identity.exception.InvalidRefreshTokenException;
 import com.nexusops.identity.exception.ResourceNotFoundException;
 import com.nexusops.identity.repository.UserRepository;
 import com.nexusops.identity.security.TenantUserDetailsService;
@@ -25,9 +27,10 @@ public class AuthenticationService {
 
     private final AuthenticationManager authenticationManager;
     private final JwtTokenService jwtTokenService;
+    private final RefreshTokenService refreshTokenService;
     private final UserRepository userRepository;
 
-    @Transactional(readOnly = true)
+    @Transactional
     public AuthResponse login(LoginRequest request) {
 
         String loginIdentifier =
@@ -56,15 +59,71 @@ public class AuthenticationService {
                         )
                 );
 
-        JwtTokenService.GeneratedToken generatedToken =
+        RefreshTokenService.IssuedRefreshToken
+                refreshToken =
+                refreshTokenService.issue(user);
+
+        return buildAuthResponse(
+                user,
+                principal,
+                refreshToken
+        );
+    }
+
+    @Transactional(
+            noRollbackFor =
+                    InvalidRefreshTokenException.class
+    )
+    public AuthResponse refresh(
+            RefreshTokenRequest request
+    ) {
+
+        RefreshTokenService.RotatedRefreshToken
+                rotatedRefreshToken =
+                refreshTokenService.rotate(
+                        request.refreshToken()
+                );
+
+        User user = rotatedRefreshToken.user();
+
+        TenantUserPrincipal principal =
+                TenantUserPrincipal.from(user);
+
+        return buildAuthResponse(
+                user,
+                principal,
+                rotatedRefreshToken.refreshToken()
+        );
+    }
+
+    @Transactional
+    public void logout(
+            RefreshTokenRequest request
+    ) {
+
+        refreshTokenService.logout(
+                request.refreshToken()
+        );
+    }
+
+    private AuthResponse buildAuthResponse(
+            User user,
+            TenantUserPrincipal principal,
+            RefreshTokenService.IssuedRefreshToken
+                    refreshToken
+    ) {
+
+        JwtTokenService.GeneratedToken accessToken =
                 jwtTokenService.generateAccessToken(
                         principal
                 );
 
         return new AuthResponse(
-                generatedToken.value(),
+                accessToken.value(),
+                refreshToken.value(),
                 "Bearer",
-                generatedToken.expiresInSeconds(),
+                accessToken.expiresInSeconds(),
+                refreshToken.expiresInSeconds(),
                 mapToResponse(user)
         );
     }

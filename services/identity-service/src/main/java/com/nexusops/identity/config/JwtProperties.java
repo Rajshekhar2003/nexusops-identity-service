@@ -10,7 +10,8 @@ public record JwtProperties(
 
         String secret,
         String issuer,
-        Duration accessTokenTtl
+        Duration accessTokenTtl,
+        Duration refreshTokenTtl
 ) {
 
     public JwtProperties {
@@ -35,6 +36,15 @@ public record JwtProperties(
 
             throw new IllegalArgumentException(
                     "JWT access-token TTL must be positive"
+            );
+        }
+
+        if (refreshTokenTtl == null ||
+                refreshTokenTtl.isZero() ||
+                refreshTokenTtl.isNegative()) {
+
+            throw new IllegalArgumentException(
+                    "Refresh-token TTL must be positive"
             );
         }
     }

@@ -180,6 +180,16 @@ public class RefreshTokenService {
                 );
     }
 
+    @Transactional
+    public void revokeAllForUser(Long userId) {
+
+        refreshTokenRepository
+                .revokeActiveTokensByUserId(
+                        userId,
+                        Instant.now()
+                );
+    }
+
     private void revokeFamily(
             String familyId,
             Instant revokedAt

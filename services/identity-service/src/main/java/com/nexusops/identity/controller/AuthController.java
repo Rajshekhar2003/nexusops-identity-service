@@ -15,6 +15,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import com.nexusops.identity.dto.ChangePasswordRequest;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 
 @RestController
 @RequestMapping("/api/v1/auth")
@@ -65,6 +68,32 @@ public class AuthController {
     ) {
 
         authenticationService.logout(request);
+
+        return ResponseEntity
+                .noContent()
+                .build();
+    }
+    @PostMapping("/change-password")
+    public ResponseEntity<Void> changePassword(
+            @Valid @RequestBody ChangePasswordRequest request,
+            @AuthenticationPrincipal Jwt jwt
+    ) {
+
+        Long userId = Long.valueOf(
+                jwt.getSubject()
+        );
+
+        Number tenantIdClaim =
+                jwt.getClaim("tenantId");
+
+        Long tenantId =
+                tenantIdClaim.longValue();
+
+        authenticationService.changePassword(
+                userId,
+                tenantId,
+                request
+        );
 
         return ResponseEntity
                 .noContent()

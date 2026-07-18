@@ -18,6 +18,9 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.nexusops.identity.dto.ChangePasswordRequest;
+import com.nexusops.identity.exception.InvalidRequestException;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.List;
 
@@ -29,6 +32,8 @@ public class AuthenticationService {
     private final JwtTokenService jwtTokenService;
     private final RefreshTokenService refreshTokenService;
     private final UserRepository userRepository;
+
+    private final PasswordEncoder passwordEncoder;
 
     @Transactional
     public AuthResponse login(LoginRequest request) {
@@ -103,6 +108,63 @@ public class AuthenticationService {
 
         refreshTokenService.logout(
                 request.refreshToken()
+        );
+    }
+    @Transactional
+    public void changePassword(
+            Long userId,
+            Long tenantId,
+            ChangePasswordRequest request
+    ) {
+
+        User user = userRepository
+                .findByIdAndTenant_Id(
+                        userId,
+                        tenantId
+                )
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Authenticated user not found"
+                        )
+                );
+
+        if (!user.isActive() ||
+                !user.getTenant().isActive()) {
+
+            throw new InvalidRequestException(
+                    "Cannot change password for an inactive account"
+            );
+        }
+
+        if (!passwordEncoder.matches(
+                request.currentPassword(),
+                user.getPasswordHash()
+        )) {
+            throw new InvalidRequestException(
+                    "Current password is incorrect"
+            );
+        }
+
+        if (passwordEncoder.matches(
+                request.newPassword(),
+                user.getPasswordHash()
+        )) {
+            throw new InvalidRequestException(
+                    "New password must be different " +
+                            "from the current password"
+            );
+        }
+
+        user.setPasswordHash(
+                passwordEncoder.encode(
+                        request.newPassword()
+                )
+        );
+
+        userRepository.saveAndFlush(user);
+
+        refreshTokenService.revokeAllForUser(
+                userId
         );
     }
 

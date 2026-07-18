@@ -85,6 +85,12 @@ public class SecurityConfig {
                         )
                         .hasRole("TENANT_ADMIN")
 
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/api/v1/auth/change-password"
+                        )
+                        .authenticated()
+
                         .anyRequest()
                         .authenticated()
                 )

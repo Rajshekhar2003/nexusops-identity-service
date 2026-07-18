@@ -38,4 +38,18 @@ public interface RefreshTokenRepository
             @Param("familyId") String familyId,
             @Param("revokedAt") Instant revokedAt
     );
+    @Modifying(
+            clearAutomatically = true,
+            flushAutomatically = true
+    )
+    @Query("""
+        update RefreshToken refreshToken
+        set refreshToken.revokedAt = :revokedAt
+        where refreshToken.user.id = :userId
+          and refreshToken.revokedAt is null
+        """)
+    int revokeActiveTokensByUserId(
+            @Param("userId") Long userId,
+            @Param("revokedAt") Instant revokedAt
+    );
 }
